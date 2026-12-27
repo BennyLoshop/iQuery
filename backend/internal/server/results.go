@@ -78,6 +78,8 @@ type submissionListDTO struct {
 	PageSize int                 `json:"pageSize"`
 }
 
+const textAnswerPreviewLimit = 10
+
 func (a *App) handleResultsSummary(c *gin.Context) {
 	survey, questions, count, err := a.loadSurvey(c.Param("id"))
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -146,7 +148,7 @@ func (a *App) handleResultsSummary(c *gin.Context) {
 				}
 			case model.QuestionText, model.QuestionTextarea:
 				summary.TextTotal++
-				if len(summary.TextAnswers) < 200 {
+				if len(summary.TextAnswers) < textAnswerPreviewLimit {
 					summary.TextAnswers = append(summary.TextAnswers, value.Text)
 				}
 			}

@@ -23,6 +23,7 @@ const survey = ref<PublicSurvey | null>(null)
 const submitting = ref(false)
 const submitError = ref('')
 const result = ref<SubmitResult | null>(null)
+const surveyFormRef = ref<{ clearDraft: () => void } | null>(null)
 let startedAt = 0
 
 const errorStatus = computed<'404' | 'warning' | 'info' | 'error'>(() => {
@@ -90,7 +91,9 @@ async function handleSubmit(answers: AnswerInput[]): Promise<void> {
   submitting.value = true
   submitError.value = ''
   try {
-    result.value = await api.submitPublic(code.value, answers, performance.now() - startedAt)
+    const submission = await api.submitPublic(code.value, answers, performance.now() - startedAt)
+    surveyFormRef.value?.clearDraft()
+    result.value = submission
     window.scrollTo({ top: 0, behavior: 'smooth' })
   } catch (error) {
     if (error instanceof ApiError) {
@@ -167,7 +170,13 @@ watch(
         >
           {{ submitError }}
         </n-alert>
-        <survey-form :survey="survey" :submitting="submitting" @submit="handleSubmit" />
+        <survey-form
+          ref="surveyFormRef"
+          :survey="survey"
+          :draft-key="code"
+          :submitting="submitting"
+          @submit="handleSubmit"
+        />
       </n-card>
     </div>
 

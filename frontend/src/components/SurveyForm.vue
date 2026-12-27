@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, reactive, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   NAlert,
   NButton,
@@ -29,8 +29,9 @@ const props = withDefaults(
     survey: PublicSurvey
     preview?: boolean
     submitting?: boolean
+    draftKey?: string
   }>(),
-  { preview: false, submitting: false },
+  { preview: false, submitting: false, draftKey: '' },
 )
 const emit = defineEmits<{ (event: 'submit', answers: AnswerInput[]): void }>()
 
@@ -39,32 +40,199 @@ const answers = reactive<Record<string, DraftAnswer>>({})
 const errors = reactive<Record<string, string>>({})
 const formError = ref('')
 
-function initialize(): void {
-  for (const key of Object.keys(answers)) delete answers[key]
-  for (const key of Object.keys(errors)) delete errors[key]
-  formError.value = ''
+interface StoredDraft {
+  version?: number
+  savedAt?: number
+  answers?: Record<string, Partial<DraftAnswer>>
+}
+
+let draftReady = false
+let draftSuppressed = false
+let draftSaveTimer: number | undefined
+
+function emptyAnswer(): DraftAnswer {
+  return {
+    optionIds: [],
+    text: '',
+    rating: null,
+    otherSelected: false,
+    otherText: '',
+  }
+}
+
+function draftStorageKey(): string {
+  return `iquery.survey.draft.v1:${props.draftKey}`
+}
+
+function sanitizeDraftAnswer(question: Question, raw: Partial<DraftAnswer>): DraftAnswer {
+  const base = emptyAnswer()
+  const storedOptionIds = Array.isArray(raw.optionIds)
+    ? raw.optionIds.filter((value): value is string => typeof value === 'string')
+    : []
+  const validOptionIds = new Set(question.options.map((option) => option.id))
+  const selected = [...new Set(storedOptionIds)].filter((id) => validOptionIds.has(id))
+  const text = typeof raw.text === 'string' ? raw.text : ''
+  const storedRating =
+    typeof raw.rating === 'number' && Number.isFinite(raw.rating) ? Math.round(raw.rating) : null
+  const otherSelected = raw.otherSelected === true
+  const otherText = typeof raw.otherText === 'string' ? raw.otherText : ''
+
+  switch (question.type) {
+    case 'single':
+    case 'select': {
+      const allowOther = question.type === 'single' && question.allowOther
+      const useOther = allowOther && otherSelected
+      return {
+        ...base,
+        optionIds: useOther ? [] : selected.slice(0, 1),
+        otherSelected: useOther,
+        otherText: useOther ? otherText : '',
+      }
+    }
+    case 'multiple': {
+      const useOther = question.allowOther && otherSelected
+      return {
+        ...base,
+        optionIds: selected,
+        otherSelected: useOther,
+        otherText: useOther ? otherText : '',
+      }
+    }
+    case 'text':
+    case 'textarea':
+      return { ...base, text }
+    case 'rating': {
+      const rating =
+        storedRating !== null && storedRating >= 1 && storedRating <= question.ratingScale
+          ? storedRating
+          : null
+      return { ...base, rating }
+    }
+    default:
+      return base
+  }
+}
+
+function restoreDraft(): void {
+  if (props.preview || !props.draftKey) return
+  let stored: StoredDraft
+  try {
+    const raw = localStorage.getItem(draftStorageKey())
+    if (!raw) return
+    stored = JSON.parse(raw) as StoredDraft
+  } catch {
+    try {
+      localStorage.removeItem(draftStorageKey())
+    } catch {
+      // Storage can be unavailable in private browsing or restricted contexts.
+    }
+    return
+  }
+  if (!stored || typeof stored.answers !== 'object' || stored.answers === null) return
   for (const question of props.survey.questions) {
-    answers[question.id] = {
-      optionIds: [],
-      text: '',
-      rating: null,
-      otherSelected: false,
-      otherText: '',
+    const rawAnswer = stored.answers[question.id]
+    if (rawAnswer && typeof rawAnswer === 'object') {
+      answers[question.id] = sanitizeDraftAnswer(question, rawAnswer)
     }
   }
 }
 
+function persistDraftNow(): void {
+  if (draftSuppressed || props.preview || !props.draftKey) return
+  try {
+    const hasAnswer = props.survey.questions.some((question) => isAnswered(question))
+    if (!hasAnswer) {
+      localStorage.removeItem(draftStorageKey())
+      return
+    }
+    const draft: StoredDraft = {
+      version: 1,
+      savedAt: Date.now(),
+      answers,
+    }
+    localStorage.setItem(draftStorageKey(), JSON.stringify(draft))
+  } catch {
+    // Draft persistence is best-effort; never block filling the survey.
+  }
+}
+
+function flushDraft(): void {
+  if (draftSaveTimer !== undefined) {
+    window.clearTimeout(draftSaveTimer)
+    draftSaveTimer = undefined
+  }
+  if (draftReady) persistDraftNow()
+}
+
+function clearDraft(): void {
+  draftSuppressed = true
+  if (draftSaveTimer !== undefined) {
+    window.clearTimeout(draftSaveTimer)
+    draftSaveTimer = undefined
+  }
+  if (props.preview || !props.draftKey) return
+  try {
+    localStorage.removeItem(draftStorageKey())
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
+
+function initialize(): void {
+  draftReady = false
+  draftSuppressed = false
+  if (draftSaveTimer !== undefined) {
+    window.clearTimeout(draftSaveTimer)
+    draftSaveTimer = undefined
+  }
+  for (const key of Object.keys(answers)) delete answers[key]
+  for (const key of Object.keys(errors)) delete errors[key]
+  formError.value = ''
+  for (const question of props.survey.questions) {
+    answers[question.id] = emptyAnswer()
+  }
+  restoreDraft()
+  void nextTick(() => {
+    draftReady = true
+  })
+}
+
 watch(() => props.survey, initialize, { immediate: true })
+watch(
+  answers,
+  () => {
+    if (!draftReady || draftSuppressed || props.preview || !props.draftKey) return
+    if (draftSaveTimer !== undefined) window.clearTimeout(draftSaveTimer)
+    draftSaveTimer = window.setTimeout(() => {
+      draftSaveTimer = undefined
+      persistDraftNow()
+    }, 250)
+  },
+  { deep: true },
+)
+
+function handlePageHide(): void {
+  flushDraft()
+}
+
+function handleVisibilityChange(): void {
+  if (document.visibilityState === 'hidden') flushDraft()
+}
+
+onMounted(() => {
+  window.addEventListener('pagehide', handlePageHide)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', handlePageHide)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  flushDraft()
+})
 
 function answerOf(question: Question): DraftAnswer {
   if (!answers[question.id]) {
-    answers[question.id] = {
-      optionIds: [],
-      text: '',
-      rating: null,
-      otherSelected: false,
-      otherText: '',
-    }
+    answers[question.id] = emptyAnswer()
   }
   return answers[question.id]
 }
@@ -286,6 +454,8 @@ async function handleSubmit(): Promise<void> {
   }
   emit('submit', buildAnswers())
 }
+
+defineExpose({ clearDraft })
 </script>
 
 <template>

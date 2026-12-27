@@ -58,6 +58,7 @@ const loadError = ref('')
 const activeTab = ref<'summary' | 'submissions'>('summary')
 const page = ref(1)
 const pageSize = 10
+const TEXT_PREVIEW_LIMIT = 10
 const submissions = ref<SubmissionList>({ items: [], total: 0, page: 1, pageSize })
 const listLoading = ref(false)
 const exporting = ref(false)
@@ -350,14 +351,18 @@ onMounted(loadAll)
 
                 <template v-else>
                   <div v-if="item.textAnswers.length > 0" class="text-answer-list">
-                    <div v-for="(text, textIndex) in item.textAnswers" :key="textIndex" class="text-answer">
+                    <div
+                      v-for="(text, textIndex) in item.textAnswers.slice(0, TEXT_PREVIEW_LIMIT)"
+                      :key="textIndex"
+                      class="text-answer"
+                    >
                       <span class="text-answer-index">{{ textIndex + 1 }}</span>
                       <span class="text-answer-content">{{ text }}</span>
                     </div>
                   </div>
                   <n-empty v-else size="small" description="暂无文字回答" />
-                  <p v-if="item.truncated" class="summary-note truncated-note">
-                    仅展示最近 200 条，共 {{ item.textTotal }} 条；完整内容请查看答卷明细或导出 CSV。
+                  <p v-if="item.textTotal > TEXT_PREVIEW_LIMIT" class="summary-note truncated-note">
+                    仅预览最近 {{ TEXT_PREVIEW_LIMIT }} 条，共 {{ item.textTotal }} 条；完整内容请查看答卷明细或导出 CSV。
                   </p>
                 </template>
               </n-card>
