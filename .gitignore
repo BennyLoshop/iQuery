@@ -1,0 +1,32 @@
+# local configuration and secrets
+configs/config.yaml
+configs/config.docker.yaml
+configs/config.production.yaml
+.env
+.env.local
+
+# runtime data
+data/
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+*.pem
+
+# Go build output
+backend/iquery
+backend/iquery.exe
+backend/*.exe
+/dist/
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.wrangler/
+.wrangler/
+
+# logs and OS files
+*.log
+.DS_Store
+Thumbs.db

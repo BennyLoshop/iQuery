@@ -1,0 +1,37 @@
+# Docker Compose 使用的配置示例
+# 复制为 configs/config.docker.yaml 后修改；该文件已被 .gitignore 忽略。
+
+server:
+  # 容器内需要监听所有网卡
+  listen: "0.0.0.0:8080"
+  mode: "release"
+  # 部署后改成真实的外部访问地址，例如 https://survey.example.com
+  public_base_url: "http://localhost:8080"
+  # 反向代理的 IP/CIDR。端口映射模式下源地址通常是 Docker 网关，
+  # 使用反向代理时请根据实际网络配置，否则限流会把所有访问当成同一 IP。
+  trusted_proxies: []
+  # 允许跨域调用 API 的前端来源；前后端不同域名时必须配置
+  cors_allowed_origins: []
+  # 生产环境通过 HTTPS 访问时改为 true
+  cookie_secure: false
+  ip_hash_salt: "replace-with-a-long-random-string"
+
+database:
+  path: "./data/iquery.db"
+
+signing:
+  private_key_file: "./data/signing_key.pem"
+  key_id: "k1"
+
+admin:
+  users:
+    - username: "admin"
+      # 示例密码是 change-me，部署前必须更换！
+      # 用 `iquery hash-password` 生成新的 bcrypt 哈希。
+      password_hash: "$2a$10$O9PVGoIRtW2SDKLMwIzuDOKYNuFlcdONxWyVBmKN.HR2HKrVzdExu"
+
+auth:
+  guest_idle_minutes: 120
+  guest_absolute_hours: 24
+  admin_idle_minutes: 480
+  admin_absolute_hours: 24

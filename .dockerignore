@@ -1,0 +1,13 @@
+.git
+.gitignore
+frontend/node_modules
+frontend/dist
+backend/iquery
+backend/iquery.exe
+backend/data
+backend/internal/webui/dist
+data
+configs/config.yaml
+configs/config.docker.yaml
+*.log
+*.pem

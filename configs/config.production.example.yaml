@@ -1,0 +1,42 @@
+# 中育新问卷生产部署配置示例
+# 适用于：
+#   前端  https://iquery.loshop.com.cn
+#   后端  https://iqueryapi.loshop.com.cn
+# 复制为服务器上的实际配置文件后修改，不要提交真实密钥。
+
+server:
+  # 后端位于本机 Nginx/Caddy 反向代理之后
+  listen: "127.0.0.1:8080"
+  mode: "release"
+  public_base_url: "https://iqueryapi.loshop.com.cn"
+  # 反向代理来源 IP/CIDR。若使用 Docker 或 CDN 回源，请按实际网络调整。
+  trusted_proxies:
+    - "127.0.0.1/32"
+    - "::1/128"
+  # 只允许正式前端跨域访问 API
+  cors_allowed_origins:
+    - "https://iquery.loshop.com.cn"
+  # 必须使用 HTTPS 部署，Cookie 才会带上 Secure 标记
+  cookie_secure: true
+  # 请替换为足够长的随机字符串
+  ip_hash_salt: "replace-with-a-long-random-string"
+
+database:
+  path: "./data/iquery.db"
+
+signing:
+  private_key_file: "./data/signing_key.pem"
+  key_id: "k1"
+
+admin:
+  users:
+    - username: "admin"
+      # 示例密码是 change-me，上线前必须替换！
+      # 运行 `iquery hash-password` 生成新的 bcrypt 哈希。
+      password_hash: "$2a$10$O9PVGoIRtW2SDKLMwIzuDOKYNuFlcdONxWyVBmKN.HR2HKrVzdExu"
+
+auth:
+  guest_idle_minutes: 120
+  guest_absolute_hours: 24
+  admin_idle_minutes: 480
+  admin_absolute_hours: 24

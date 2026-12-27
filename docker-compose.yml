@@ -1,0 +1,15 @@
+services:
+  iquery:
+    build:
+      context: .
+      args:
+        VITE_SERVER_SIGNING_PUBLIC_KEY: "${VITE_SERVER_SIGNING_PUBLIC_KEY:-}"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./configs/config.docker.yaml:/app/config.yaml:ro
+      - iquery-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  iquery-data:

@@ -1,0 +1,42 @@
+# 中育新问卷（iQuery）示例配置
+# 复制为 configs/config.yaml 后按需修改。configs/config.yaml 已被 .gitignore 忽略。
+
+server:
+  listen: "127.0.0.1:8080"
+  # release 为生产模式；本地调试可改为 debug
+  mode: "release"
+  public_base_url: "http://localhost:8080"
+  # 反向代理的 IP/CIDR，例如 ["127.0.0.1/32"]。直连部署请保持空数组。
+  trusted_proxies: []
+  # 允许跨域调用 API 的前端来源，必须写精确的 scheme://host[:port]；
+  # 同源部署留空；前后端分域部署时填入前端域名，例如 https://iquery.loshop.com.cn
+  cors_allowed_origins: []
+  # 生产环境走 HTTPS 时改为 true，登录 Cookie 会加上 Secure 标记
+  cookie_secure: false
+  # 用于存储答卷来源 IP 的不可逆哈希；留空则每次启动随机生成
+  ip_hash_salt: "replace-with-a-long-random-string"
+
+database:
+  path: "./data/iquery.db"
+
+signing:
+  # 首次启动若文件不存在会自动生成 P-256 私钥，请持久化并妥善备份
+  private_key_file: "./data/signing_key.pem"
+  key_id: "k1"
+
+admin:
+  # 不提供注册接口；这里的账号就是全部管理端账号。
+  # password_hash 使用 bcrypt，可用 `iquery hash-password` 生成。
+  # 也支持直接写 `password: "..."`，但不推荐，启动时会打印警告。
+  # 账号或密码可以用 ${ENV_NAME} 从环境变量读取。
+  users:
+    - username: "admin"
+      # 示例密码是 change-me，部署前必须更换！
+      password_hash: "$2a$10$O9PVGoIRtW2SDKLMwIzuDOKYNuFlcdONxWyVBmKN.HR2HKrVzdExu"
+      # password: "${IQ_ADMIN_PASSWORD}"
+
+auth:
+  guest_idle_minutes: 120
+  guest_absolute_hours: 24
+  admin_idle_minutes: 480
+  admin_absolute_hours: 24
