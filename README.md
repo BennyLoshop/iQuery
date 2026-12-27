@@ -91,6 +91,14 @@ docker-compose.yml
 
    打开 `http://localhost:8080`。默认配置文件路径是 `configs/config.yaml`，也可以用 `-config` 或环境变量 `IQUERY_CONFIG` 指定。
 
+启动时可以用 `-p`（或 `-port`）覆盖监听端口，例如：
+
+```bash
+./backend/iquery serve -config configs/config.yaml -p 9000
+```
+
+`-p` 只替换 `server.listen` 的端口并保留主机部分：配置为 `127.0.0.1:8080` 时传 `-p 9000` 会监听 `127.0.0.1:9000`。端口必须是 1–65535 的整数；不传则使用配置值。
+
 ### 前端开发模式
 
 1. 启动后端（例如监听 `127.0.0.1:8080`）。
@@ -136,7 +144,7 @@ VITE_SERVER_SIGNING_PUBLIC_KEY="<public_key_base64url>" pnpm --dir frontend buil
 
 | 配置项 | 说明 |
 |---|---|
-| `server.listen` | 监听地址，例如 `127.0.0.1:8080` 或容器内 `0.0.0.0:8080` |
+| `server.listen` | 监听地址，例如 `127.0.0.1:8080` 或容器内 `0.0.0.0:8080`；启动参数 `-p` 可覆盖端口并保留主机 |
 | `server.mode` | `release`（生产）、`debug` 或 `test`；仅 `release` 启用严格 CSP |
 | `server.public_base_url` | 可选，外部访问地址 |
 | `server.trusted_proxies` | 反向代理 IP/CIDR 列表；直连保持空数组 |

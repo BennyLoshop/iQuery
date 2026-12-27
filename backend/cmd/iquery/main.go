@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -51,7 +53,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "中育新问卷（iQuery）服务")
 	fmt.Fprintln(os.Stderr, "")
 	fmt.Fprintln(os.Stderr, "用法:")
-	fmt.Fprintln(os.Stderr, "  iquery serve [-config configs/config.yaml]")
+	fmt.Fprintln(os.Stderr, "  iquery serve [-config configs/config.yaml] [-p port]")
 	fmt.Fprintln(os.Stderr, "  iquery hash-password")
 	fmt.Fprintln(os.Stderr, "  iquery public-key [-config configs/config.yaml]")
 }
@@ -66,12 +68,20 @@ func defaultConfigPath() string {
 func runServe(args []string) {
 	flags := flag.NewFlagSet("serve", flag.ExitOnError)
 	configPath := flags.String("config", defaultConfigPath(), "配置文件路径")
+	var port string
+	flags.StringVar(&port, "p", "", "覆盖配置中的监听端口（1-65535），保留原监听主机")
+	flags.StringVar(&port, "port", "", "同 -p")
 	_ = flags.Parse(args)
 
 	cfg, err := config.Load(*configPath)
 	if err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
+	listenAddress, err := applyPortOverride(cfg.Server.Listen, port)
+	if err != nil {
+		log.Fatalf("端口参数无效: %v", err)
+	}
+	cfg.Server.Listen = listenAddress
 	for _, user := range cfg.Admin.Users {
 		if user.Password != "" {
 			log.Printf("警告: 管理员 %s 使用了明文 password，建议改用 password_hash", user.Username)
@@ -123,6 +133,22 @@ func runServe(args []string) {
 		log.Fatalf("HTTP 服务异常退出: %v", err)
 	}
 	log.Printf("中育新问卷 已停止")
+}
+
+func applyPortOverride(listen, port string) (string, error) {
+	port = strings.TrimSpace(port)
+	if port == "" {
+		return listen, nil
+	}
+	number, err := strconv.Atoi(port)
+	if err != nil || number < 1 || number > 65535 {
+		return "", fmt.Errorf("无效端口 %q，必须是 1 到 65535 之间的整数", port)
+	}
+	host, _, err := net.SplitHostPort(listen)
+	if err != nil {
+		return "", fmt.Errorf("无法从 server.listen=%q 解析监听主机: %w", listen, err)
+	}
+	return net.JoinHostPort(host, strconv.Itoa(number)), nil
 }
 
 func runHashPassword() {
